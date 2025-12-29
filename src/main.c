@@ -2,17 +2,25 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <math.h>
+
+#include "math3d.h"
+#include "header.h"
+#include "renderer.h"
+#include "objects.h"
 
 #define SCREEN_WIDTH 640
 #define SCREEN_HEIGHT 360
 #define SDL_WINDOW_POS_X (1920 - SCREEN_WIDTH)/2
 #define SDL_WINDOW_POS_Y (1080 - SCREEN_HEIGHT)/2
 
+
 // rgb color structure
 
-typedef struct {
-    uint8_t r, g, b, a;
-} Color;
+//  typedef struct {
+//      uint8_t r, g, b, a;  >> went to the renderer.h
+//  } Color;
+
 
 // Framebuffer definition
 // Basicly will be the image on our screen
@@ -123,12 +131,32 @@ int main() {
         return 1;
     }
 
+    // Create a cube
+    Triangle3D cube[12];
+    create_cube(cube, 2.0f);
+
+    // Camera setup
+    Vec3d camera_pos = {0.0f, 0.0f, -5.0f};
+
+    // Create transformation matrices
+    Mat4x4 model = mat4x4_rotation_y(0.0f);
+    Mat4x4 view = mat4x4_translation(-camera_pos.x, -camera_pos.y, -camera_pos.z);
+    Mat4x4 projection = mat4x4_perspective(
+        3.14159f / 3.0f,  // 60 degree FOV
+        (float)SCREEN_WIDTH / SCREEN_HEIGHT,
+        0.1f, 100.0f
+    );
+
+    // Combine matrices: model * view * projection
+    Mat4x4 view_proj = mat4x4_mul(view, projection);
+    Mat4x4 mvp = mat4x4_mul(model, view_proj);
+
     bool running = true;
     SDL_Event event; // Event variable to handle events like keyboard and mouse input
+    float rotation_angle = 0.0f;
 
     Color black = {0, 0, 0, 255};
     Color white = {255, 255, 255, 255};
-    Color blue = {0, 0, 255, 255};
 
     while (running) {
         while (SDL_PollEvent(&event)) {
@@ -144,24 +172,19 @@ int main() {
             // If the user clicks the close button or presses the ESC key we set running to false
         }
 
-        // Clear to white
+        // Clear framebuffer and depth buffer
         clearFramebuffer(black);
+        clear_depth_buffer();
 
-        // --- START DRAWING HERE ---
+        // Update rotation
+        rotation_angle += 0.001f;
+        model = mat4x4_rotation_y(rotation_angle);
+        mvp = mat4x4_mul(model, view_proj);
 
-        // Simple rectangle drawing
-        for (int y = 80; y < 280; y++) {
-            for (int x = 220; x < 420; x++) {
-                putPixel(x, y, white);
-            }
+        // Render cube
+        for (int i = 0; i < 12; i++) {
+            draw_triangle_3d_wireframe(cube[i], mvp);
         }
-
-        // Simple diagonal line drawing
-        for (int i = 0; i < 200; i++) {
-            putPixel(220 + i, 80 + i, blue);
-        }
-
-        // --- END DRAWING HERE ---
 
         // Now render to screen
         SDL_RenderClear(renderer); // Clear the renderer
